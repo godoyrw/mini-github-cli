@@ -157,6 +157,15 @@ Remove o executável e a linha de autocomplete, guardando backup dos arquivos al
 
 Para relatar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
-## Autor e licença
+## Autor
 
-Roberto Wanderley Godoy. Licença [MIT](LICENSE).
+Desenvolvido por [Roberto Godoy](https://github.com/godoyrw)  
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0003--2100--4772-green.svg)](https://orcid.org/0009-0003-2100-4772)
+
+## ❤️ Patrocinador
+
+Se você acha este projeto útil, considere patrocinar o seu desenvolvimento.
+
+👉 **https://github.com/sponsors/godoyrw**
+
+[![Sponsor](https://img.shields.io/badge/Patrocinador-Dados%20Falsos-pink?logo=github)](https://github.com/sponsors/godoyrw)
