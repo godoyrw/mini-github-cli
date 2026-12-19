@@ -1,0 +1,441 @@
+#!/usr/bin/env bash
+# mgh (mini gh) - gerenciador de branches Git
+# Autor: Roberto Wanderley Godoy | Licença: MIT
+set -euo pipefail
+
+VERSION="1.2.0"
+PROG="mgh"
+ASSUME_YES=0
+FORCE=0
+REBASE=0
+FF=0
+FROM=""
+# Nunca são removidas, nem com --force. A branch padrão de origin também é protegida.
+PROTECTED="${MGH_PROTECTED:-production development main master}"
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[1;33m' BLUE=$'\033[0;34m' NC=$'\033[0m'
+else
+    RED="" GREEN="" YELLOW="" BLUE="" NC=""
+fi
+
+ok()    { printf '%s✅ %s%s\n' "$GREEN" "$1" "$NC"; }
+info()  { printf '%sℹ️  %s%s\n' "$BLUE" "$1" "$NC"; }
+warn()  { printf '%s⚠️  %s%s\n' "$YELLOW" "$1" "$NC" >&2; }
+erro()  { printf '%s❌ %s%s\n' "$RED" "$1" "$NC" >&2; }
+die()   { erro "$1"; exit "${2:-1}"; }   # 1 = falha, 2 = uso incorreto
+
+usage() {
+    cat <<HELP
+${YELLOW}mgh${NC} (mini gh) - gerenciador de branches Git
+
+${YELLOW}Uso:${NC} $PROG <comando> [argumentos] [opções]
+
+${YELLOW}Dia a dia${NC}
+  ${GREEN}sw, switch${NC} [branch]            Troca de branch (sem nome, mostra uma lista)
+  ${GREEN}up, update${NC} [base]              Traz a base (padrão: branch principal) para a atual
+  ${GREEN}ls, list${NC}                       Lista branches locais e remotas
+  ${GREEN}sy, sync${NC}                       Sincroniza referências com os remotos
+
+${YELLOW}Branches${NC}
+  ${GREEN}cr, create${NC} <branch>            Cria e publica uma branch
+  ${GREEN}mg, merge${NC} <origem> <destino>   Integra origem em destino e publica
+  ${GREEN}dl, delete${NC} <branch>            Remove a branch local e remota
+  ${GREEN}cl, clean${NC}                      Remove branches integradas cujo remoto não existe mais
+
+${YELLOW}Outros${NC}
+  ${GREEN}ac, completion${NC} <bash|zsh>      Imprime o script de autocomplete
+  ${GREEN}help${NC}                           Mostra esta ajuda
+
+${YELLOW}Opções${NC}
+  -y, --yes                      Não pede confirmação
+  -f, --force                    delete: remove mesmo sem merge
+      --from <base>              create: parte de origin/<base> atualizada
+      --rebase                   update: usa rebase em vez de merge
+      --ff                       merge: deixa origem e destino no mesmo commit
+  -h, --help                     Ajuda
+  -v, --version                  Versão
+
+${YELLOW}Exemplos${NC}
+  $PROG create feat/login --from main
+  $PROG update --rebase
+  $PROG merge development production --ff
+HELP
+}
+
+need_repo() { git rev-parse --git-dir >/dev/null 2>&1 || die "Não é um repositório Git."; }
+
+# ask VARIAVEL "Prompt: "  -> só pergunta se o valor não veio por argumento
+ask() {
+    [[ -n "${!1}" ]] && return 0
+    [[ -t 0 ]] || die "Argumento obrigatório ausente. Veja: $PROG --help" 2
+    local resposta
+    read -r -p "$2" resposta
+    [[ -n "$resposta" ]] || die "Valor vazio." 2
+    printf -v "$1" '%s' "$resposta"
+}
+
+confirm() {
+    ((ASSUME_YES)) && return 0
+    [[ -t 0 ]] || die "Sem terminal interativo: use --yes para confirmar." 2
+    local r
+    read -r -p "$1 (s/N): " r
+    [[ "$r" == [sS] ]]
+}
+
+# max_args N "$@"  -> recusa argumentos a mais em vez de ignorá-los
+max_args() {
+    local max="$1"
+    shift
+    (($# <= max)) || die "Argumentos a mais: ${*:max+1}. Veja: $PROG --help" 2
+}
+
+# Diferencia conflito de outras falhas (hook, assinatura, identidade...)
+die_conflict() {
+    [[ -z "$(git ls-files --unmerged)" ]] || die "Conflito. $1"
+    die "O Git não concluiu a operação (veja a mensagem acima). $1"
+}
+
+# O Git não aceita ':' nem espaços: "feat: novo login" vira "feat/novo-login"
+normalize_branch() {
+    sed -E 's/^[[:space:]]+|[[:space:]]+$//g; s#[[:space:]]*:[[:space:]]*#/#g; s/[[:space:]]+/-/g' <<<"$1"
+}
+
+cmd_create() {
+    need_repo
+    max_args 1 "$@"
+    local branch="${1:-}" name refs current start=HEAD ask_base=0
+    current=$(git branch --show-current)
+    [[ -n "$branch" || -n "$FROM" ]] || ask_base=1
+    ask branch "Nome da nova branch: "
+    name=$(normalize_branch "$branch")
+    git check-ref-format --branch "$name" >/dev/null 2>&1 ||
+        die "Nome inválido: '$branch'. Use letras, números, '-', '_' e '/', como feat/novo-login." 2
+    [[ "$name" == "$branch" ]] || info "Nome ajustado para o Git: $name"
+    branch="$name"
+    ! git show-ref --verify --quiet "refs/heads/$branch" || die "A branch '$branch' já existe."
+    refs=$(git ls-remote --heads origin "refs/heads/$branch") || die "Não foi possível consultar origin. Nada foi criado."
+    [[ -z "$refs" ]] || die "'$branch' já existe em origin. Para usá-la: $PROG sync && $PROG switch $branch"
+
+    current="${current:-HEAD destacado}"
+    if ((ask_base)); then
+        read -r -p "A partir de qual branch? (Enter = $current): " FROM
+        [[ "$FROM" != "$current" ]] || FROM=""
+    fi
+    if [[ -n "$FROM" ]]; then
+        FROM="${FROM#origin/}"
+        git fetch --quiet --prune origin || die "Não foi possível consultar origin. Nada foi criado."
+        git show-ref --verify --quiet "refs/remotes/origin/$FROM" || die "'origin/$FROM' não existe. Nada foi criado."
+        start="refs/remotes/origin/$FROM"
+    fi
+    confirm "Criar '$branch' a partir de '${FROM:+origin/}${FROM:-$current}'?" || return 0
+    git checkout --no-track -b "$branch" "$start"
+    git push -u origin "$branch" ||
+        die "'$branch' foi criada localmente, mas não publicada. Tente: git push -u origin $branch"
+    ok "Branch '$branch' criada e publicada."
+}
+
+protected_branches() {
+    local head
+    head=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) || head=""
+    echo "$PROTECTED ${head#origin/}"
+}
+
+is_protected() { [[ " $(protected_branches) " == *" $1 "* ]]; }
+
+# Verdadeiro se o commit $1 já está em alguma branch protegida de origin
+is_merged() {
+    local base
+    for base in $(protected_branches); do
+        git merge-base --is-ancestor "$1" "refs/remotes/origin/$base" 2>/dev/null && return 0
+    done
+    return 1
+}
+
+cmd_delete() {
+    need_repo
+    max_args 1 "$@"
+    local branch="${1:-}" remote_sha="" refs sha
+    [[ -n "$branch" || ! -t 0 ]] || git branch --list
+    ask branch "Branch a deletar: "
+    git show-ref --verify --quiet "refs/heads/$branch" || die "A branch '$branch' não existe localmente."
+    ! is_protected "$branch" || die "'$branch' é uma branch protegida."
+    [[ "$branch" != "$(git branch --show-current)" ]] || die "Não é possível deletar a branch atual."
+    ! git worktree list --porcelain | grep -Fx "branch refs/heads/$branch" >/dev/null ||
+        die "'$branch' está aberta em outro worktree. Nada foi removido."
+
+    # Tudo é verificado antes de apagar qualquer coisa
+    git fetch --quiet --prune origin || die "Não foi possível consultar origin. Nada foi removido."
+    refs=$(git ls-remote --heads origin "refs/heads/$branch") || die "Não foi possível consultar origin. Nada foi removido."
+    remote_sha=$(awk -v ref="refs/heads/$branch" '$2 == ref { print $1 }' <<<"$refs")
+
+    if ! ((FORCE)); then
+        for sha in "refs/heads/$branch" $remote_sha; do
+            is_merged "$sha" || die "'$branch' tem commits não integrados em: $(protected_branches). Use --force para descartá-los."
+        done
+    fi
+
+    confirm "Deletar '$branch' (local e remota)?" || return 0
+
+    if [[ -n "$remote_sha" ]]; then
+        # --force-with-lease: falha se alguém publicou algo depois da verificação
+        git push --force-with-lease="refs/heads/$branch:$remote_sha" origin ":refs/heads/$branch" ||
+            die "Falha ao remover a branch remota. Nada foi removido."
+    else
+        info "Não havia branch remota."
+    fi
+    git branch -D "$branch"
+    ok "Branch '$branch' removida."
+}
+
+cmd_sync() {
+    need_repo
+    max_args 0 "$@"
+    git fetch --all --prune
+    info "Branches cujo remoto foi removido:"
+    git branch -vv | grep ': gone]' || echo "  Nenhuma."
+}
+
+cmd_list() {
+    need_repo
+    max_args 0 "$@"
+    info "Locais:";  git branch -vv
+    info "Remotas:"; git branch -r
+}
+
+# Volta para a branch $1, se ela existir e não for a atual
+go_back() {
+    [[ -n "$1" && "$1" != "$(git branch --show-current)" ]] || return 0
+    git switch --quiet "$1" || { warn "Não foi possível voltar para '$1'."; return 0; }
+    info "De volta em '$1'."
+}
+
+cmd_merge() {
+    need_repo
+    max_args 2 "$@"
+    local src="${1:-}" dst="${2:-}" b original
+    original=$(git branch --show-current)
+    [[ -z "$(git status --porcelain)" ]] || die "A árvore de trabalho precisa estar limpa."
+    git fetch origin --prune || die "Não foi possível atualizar origin."
+    ask src "Branch de origem: "
+    ask dst "Branch de destino: "
+    src="${src#origin/}" dst="${dst#origin/}"
+    [[ "$src" != "$dst" ]] || die "Origem e destino não podem ser iguais." 2
+
+    for b in "$src" "$dst"; do
+        git show-ref --verify --quiet "refs/heads/$b" || die "Branch local '$b' não existe."
+        git show-ref --verify --quiet "refs/remotes/origin/$b" || die "'origin/$b' não existe."
+        [[ "$(git rev-list --count "origin/$b..$b")" == 0 ]] || die "'$b' tem commits não publicados."
+    done
+
+    local msg="Merge de origin/$src em $dst e push?" mode="--no-ff"
+    if ((FF)); then
+        msg="Merge de origin/$src em $dst e avançar as duas para o mesmo commit?" mode="--ff"
+    fi
+    confirm "$msg" || return 0
+    git checkout "$dst"
+    git pull --ff-only origin "$dst"
+    git merge "$mode" "origin/$src" -m "merge: $src em $dst" ||
+        die_conflict "Nada foi enviado. Resolva e rode 'git commit', ou desfaça com 'git merge --abort'."
+
+    if ((FF)); then
+        # --atomic: ou as duas branches avançam no remoto, ou nenhuma
+        if ! git push --atomic origin "refs/heads/$dst" "refs/heads/$dst:refs/heads/$src"; then
+            git reset --quiet --keep "origin/$dst"
+            go_back "$original"
+            die "Push recusado: nada foi publicado e '$dst' voltou ao estado anterior."
+        fi
+        git fetch --quiet . "refs/heads/$dst:refs/heads/$src" ||
+            warn "Remoto alinhado, mas a '$src' local não foi atualizada."
+        ok "'$src' e '$dst' estão em $(git rev-parse --short HEAD)."
+    else
+        git push origin "$dst" || die "Merge feito localmente, mas o push falhou. Tente: git push origin $dst"
+        ok "Publicado em origin/$dst."
+    fi
+    go_back "$original"
+}
+
+default_base() {
+    local head b
+    head=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) || head=""
+    for b in ${head#origin/} production main master; do
+        git show-ref --verify --quiet "refs/remotes/origin/$b" && { echo "$b"; return 0; }
+    done
+    return 1
+}
+
+cmd_switch() {
+    need_repo
+    max_args 1 "$@"
+    local branch="${1:-}" op
+    if [[ -z "$branch" ]]; then
+        [[ -t 0 ]] || die "Informe a branch. Veja: $PROG --help" 2
+        local PS3="Branch: "
+        # nomes locais e os que só existem em origin, sem repetição
+        select op in $( { git for-each-ref --format='%(refname:lstrip=2)' refs/heads
+                          git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin; } |
+                        grep -vx HEAD | sort -u); do
+            [[ -n "$op" ]] && break
+            erro "Opção inválida."
+        done
+        branch="${op:-}"
+        [[ -n "$branch" ]] || return 0
+    fi
+    git switch "${branch#origin/}"
+}
+
+cmd_update() {
+    need_repo
+    max_args 1 "$@"
+    local base="${1:-}" current
+    current=$(git branch --show-current)
+    [[ -n "$current" ]] || die "HEAD destacado: troque para uma branch."
+    [[ -z "$(git status --porcelain)" ]] || die "A árvore de trabalho precisa estar limpa."
+    git fetch --quiet --prune origin || die "Não foi possível consultar origin."
+    [[ -n "$base" ]] || base=$(default_base) || die "Branch principal não encontrada. Informe a base."
+    base="${base#origin/}"
+    git show-ref --verify --quiet "refs/remotes/origin/$base" || die "'origin/$base' não existe."
+
+    if [[ "$current" == "$base" ]]; then
+        git merge --ff-only "origin/$base" || die "'$current' divergiu de origin. Resolva manualmente."
+    elif ((REBASE)); then
+        ! is_protected "$current" || die "Rebase não é permitido em branch protegida."
+        git rebase "origin/$base" || die_conflict "Resolva e rode 'git rebase --continue', ou 'git rebase --abort'."
+        if git show-ref --verify --quiet "refs/remotes/origin/$current"; then
+            warn "Branch já publicada: após o rebase, use 'git push --force-with-lease'."
+        fi
+    else
+        git merge --no-edit "origin/$base" || die_conflict "Resolva e faça o commit, ou rode 'git merge --abort'."
+    fi
+    ok "'$current' atualizada com origin/$base."
+}
+
+cmd_clean() {
+    need_repo
+    max_args 0 "$@"
+    git fetch --quiet --prune origin || die "Não foi possível consultar origin. Nada foi removido."
+    local current branch track removable=() kept=()
+    current=$(git branch --show-current)
+
+    while read -r branch track; do
+        [[ "$track" == "[gone]" && "$branch" != "$current" ]] || continue
+        is_protected "$branch" && continue
+        if is_merged "refs/heads/$branch"; then removable+=("$branch"); else kept+=("$branch"); fi
+    done < <(git for-each-ref --format='%(refname:lstrip=2) %(upstream:track)' refs/heads)
+
+    if ((${#kept[@]})); then
+        warn "Mantidas, com commits não integrados: ${kept[*]}"
+    fi
+    if ((${#removable[@]} == 0)); then
+        info "Nada a limpar."
+        return 0
+    fi
+    info "Branches a remover:"
+    printf '  %s\n' "${removable[@]}"
+    confirm "Remover ${#removable[@]} branch(es) local(is)?" || return 0
+    for branch in "${removable[@]}"; do
+        git branch -D "$branch" || warn "Não foi possível remover '$branch'."
+    done
+}
+
+# Converte a forma abreviada no nome do comando
+resolve_alias() {
+    case "$1" in
+        cr) echo create ;;
+        dl) echo delete ;;
+        mg) echo merge ;;
+        sy) echo sync ;;
+        ls) echo list ;;
+        sw) echo switch ;;
+        up) echo update ;;
+        cl) echo clean ;;
+        ac) echo completion ;;
+        *)  echo "$1" ;;
+    esac
+}
+
+cmd_completion() {
+    case "${1:-}" in
+        bash) ;;
+        zsh)  echo 'autoload -Uz bashcompinit && bashcompinit' ;;
+        *)    die "Use: $PROG completion <bash|zsh>" 2 ;;
+    esac
+    cat <<'COMP'
+_mgh() {
+    local cur="${COMP_WORDS[COMP_CWORD]}" words
+    if ((COMP_CWORD == 1)); then
+        words="create delete merge sync list switch update clean completion help --help --version"
+    else
+        case "${COMP_WORDS[1]}" in
+            dl | delete) words="$(git for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null) --yes --force" ;;
+            mg | merge) words="$(git for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null) --yes --ff" ;;
+            cr | create) words="--yes --from"
+                [[ "${COMP_WORDS[COMP_CWORD-1]}" != --from ]] || words="$(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin 2>/dev/null | grep -vx HEAD)" ;;
+            sw | switch | up | update) words="$(git for-each-ref --format='%(refname:lstrip=2)' refs/heads 2>/dev/null) $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin 2>/dev/null | grep -vx HEAD)"
+                [[ "${COMP_WORDS[1]}" != u* ]] || words+=" --rebase" ;;
+            cl | clean) words="--yes" ;;
+            ac | completion) words="bash zsh" ;;
+            *) words="" ;;
+        esac
+    fi
+    COMPREPLY=($(compgen -W "$words" -- "$cur"))
+}
+complete -F _mgh mgh
+COMP
+}
+
+# Ex.: "feat/login · 2 alterações · 1 para enviar". Não acessa a rede.
+show_status() {
+    local line changes counts ahead behind
+    line=$(git branch --show-current)
+    line="${line:-HEAD destacado}"
+    changes=$(git status --porcelain 2>/dev/null | wc -l)
+    if ((changes == 1)); then line+=" · 1 alteração"; elif ((changes)); then line+=" · $((changes)) alterações"; fi
+    if counts=$(git rev-list --left-right --count 'HEAD...@{upstream}' 2>/dev/null); then
+        read -r ahead behind <<<"$counts"
+        ((ahead == 0)) || line+=" · $ahead para enviar"
+        ((behind == 0)) || line+=" · $behind para receber"
+    else
+        line+=" · sem remoto"
+    fi
+    printf '%s%s%s\n' "$BLUE" "$line" "$NC"
+}
+
+cmd_help() { usage; }
+
+main() {
+    local args=()
+    while (($#)); do
+        case "$1" in
+            -y | --yes)     ASSUME_YES=1 ;;
+            -f | --force)   FORCE=1 ;;
+            --ff)           FF=1 ;;
+            --rebase)       REBASE=1 ;;
+            --from)         [[ -n "${2:-}" && "$2" != -* ]] || die "Informe a base: --from <branch>" 2
+                            FROM="$2"; shift ;;
+            -h | --help)    usage; return 0 ;;
+            -v | --version) echo "$PROG $VERSION"; return 0 ;;
+            -*)             die "Opção desconhecida: $1" 2 ;;
+            *)              args+=("$1") ;;
+        esac
+        shift
+    done
+    set -- "${args[@]+"${args[@]}"}"
+
+    if (($# == 0)); then
+        # Sem comando: situação da branch atual, se houver repositório, e a ajuda
+        if git rev-parse --git-dir >/dev/null 2>&1; then show_status; echo; fi
+        usage
+        return 0
+    fi
+
+    local cmd="$1"
+    shift
+    cmd=$(resolve_alias "$cmd")
+    case "$cmd" in
+        create | delete | merge | sync | list | switch | update | clean | completion | help) "cmd_$cmd" "$@" ;;
+        *) die "Comando desconhecido: $cmd. Veja: $PROG --help" 2 ;;
+    esac
+}
+
+main "$@"
