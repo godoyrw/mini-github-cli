@@ -359,3 +359,9 @@ no_terminal() {
     run gb
     [[ "$output" == *"solta · 1 alteração · sem remoto"* ]]
 }
+
+@test "package.json tem a mesma versão do mgh" {
+    versao=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$ROOT/package.json")
+    [ -n "$versao" ]
+    [ "$(gb --version)" = "mgh $versao" ]
+}

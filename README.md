@@ -9,6 +9,16 @@
 
 ## Instalação
 
+### Pelo npm
+
+```bash
+npm install -g mini-github-cli
+```
+
+O comando instalado é o `mgh`. Se você já o instalou pelo `install.sh`, rode `bash remove.sh` antes, para não ficar com duas cópias.
+
+### Pelo repositório
+
 ```bash
 git clone https://github.com/godoyrw/mini-github-cli.git
 cd mini-github-cli
@@ -130,6 +140,10 @@ bats test
 ```
 
 ## Desinstalação
+
+Se instalou pelo npm, rode `npm uninstall -g mini-github-cli` e apague a linha de autocomplete do seu `~/.bashrc` ou `~/.zshrc`, se a adicionou.
+
+Se instalou pelo repositório:
 
 ```bash
 bash remove.sh

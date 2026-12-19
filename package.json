@@ -1,0 +1,22 @@
+{
+  "name": "mini-github-cli",
+  "version": "1.0.0",
+  "description": "mgh (mini gh): CLI em Bash para gerenciar branches Git",
+  "keywords": ["cli", "git", "github", "branch", "branches", "bash", "terminal"],
+  "homepage": "https://github.com/godoyrw/mini-github-cli#readme",
+  "bugs": "https://github.com/godoyrw/mini-github-cli/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/godoyrw/mini-github-cli.git"
+  },
+  "license": "MIT",
+  "author": "Roberto Wanderley Godoy",
+  "bin": {
+    "mgh": "mgh"
+  },
+  "files": ["mgh", "SECURITY.md"],
+  "os": ["linux", "darwin"],
+  "scripts": {
+    "test": "shellcheck mgh install.sh remove.sh && bats test"
+  }
+}
