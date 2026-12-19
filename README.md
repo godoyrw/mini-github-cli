@@ -1,6 +1,8 @@
-# mgh - Mini Github >_CLI
+<img src="./assets/images/logo.png" alt="Dados Falsos - Plugin Insomnia" width="560">
 
-**mini gh**: CLI em Bash para gerenciar branches Git: criar, trocar, atualizar, remover, fazer merge, limpar, sincronizar e listar.
+# Mini Github CLI >_mgh
+
+CLI em Bash para gerenciar branches Git: criar, trocar, atualizar, remover, fazer merge, limpar, sincronizar e listar.
 
 ## Requisitos
 
