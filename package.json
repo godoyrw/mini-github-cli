@@ -1,6 +1,6 @@
 {
   "name": "mini-github-cli",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "mgh (mini gh): CLI em Bash para gerenciar branches Git",
   "keywords": ["cli", "git", "github", "branch", "branches", "bash", "terminal"],
   "homepage": "https://github.com/godoyrw/mini-github-cli#readme",
