@@ -4,6 +4,8 @@ As mudanças de cada versão. Escreva as novas em `[Unreleased]`: o `publish_rel
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-20
+
 - Publicação automática no npm e no GitHub a partir da tag, depois de testar e conferir as versões.
 
 ## [1.0.2] - 2026-12-19

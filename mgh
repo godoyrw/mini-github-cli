@@ -3,7 +3,7 @@
 # Autor: Roberto Wanderley Godoy | Licença: MIT
 set -euo pipefail
 
-VERSION="1.0.2"
+VERSION="1.0.3"
 PROG="mgh"
 ASSUME_YES=0
 FORCE=0
