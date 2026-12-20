@@ -158,10 +158,7 @@ npm test
 
 ## Publicar uma versão
 
-1. Descreva as mudanças em `[Unreleased]`, no [CHANGELOG.md](CHANGELOG.md), e leve tudo para a `production`.
-2. Na `production`, rode `./publish_release.sh patch` (ou `minor`, ou `major`).
-
-O script atualiza os números de versão, testa e envia a tag. A partir dela, o GitHub Actions testa de novo, publica no npm e cria a release.
+As mudanças ficam em `[Unreleased]`, no [CHANGELOG.md](CHANGELOG.md), até a versão ser fechada. Quando uma tag `vX.Y.Z` da `production` chega ao GitHub, o Actions confere as versões, testa, publica no npm e cria a release.
 
 ## Desinstalação
 

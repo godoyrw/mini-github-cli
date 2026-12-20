@@ -1,5 +1,6 @@
 #!/usr/bin/env bats
-# publish_release.sh e release-notes.sh, em um projeto e um "origin" temporários.
+# .dev/publish_release.sh e release-notes.sh, em um projeto e um "origin" temporários.
+# A .dev/ não vai para o Git: onde ela não existe, como no GitHub, só o release-notes.sh é testado.
 
 setup() {
     local root="$BATS_TEST_DIRNAME/.."
@@ -12,7 +13,12 @@ setup() {
     cd work
     git remote add origin ../origin.git
     mkdir -p .github/scripts
-    cp "$root/publish_release.sh" .
+    if [ -f "$root/.dev/publish_release.sh" ]; then
+        cp "$root/.dev/publish_release.sh" .
+    elif [[ "$BATS_TEST_DESCRIPTION" != release-notes* ]]; then
+        skip "requer .dev/publish_release.sh"
+    fi
+    echo ".packs/" >.gitignore
     cp "$root/.github/scripts/release-notes.sh" .github/scripts/
     printf '#!/usr/bin/env bash\nVERSION="1.2.3"\n' >mgh
     pacote true

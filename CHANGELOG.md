@@ -1,6 +1,6 @@
 # Changelog
 
-As mudanças de cada versão. Escreva as novas em `[Unreleased]`: o `publish_release.sh` as move para a versão publicada, e elas viram as notas da release.
+As mudanças de cada versão. Escreva as novas em `[Unreleased]`: ao publicar, elas passam para a nova versão e viram as notas da release.
 
 ## [Unreleased]
 
