@@ -4,6 +4,9 @@ As mudanças de cada versão. Escreva as novas em `[Unreleased]`: ao publicar, e
 
 ## [Unreleased]
 
+- README com selos de versão, downloads, testes e licença.
+- Requisitos atualizados: testado com Bash 5.3.
+
 ## [1.0.3] - 2026-12-20
 
 - Publicação automática no npm e no GitHub a partir da tag, depois de testar e conferir as versões.
