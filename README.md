@@ -1,4 +1,4 @@
-<img src="./assets/images/logo.png" alt="Dados Falsos - Plugin Insomnia" width="560">
+<img src="./assets/images/logo.png" alt="Mini Github CLI - mgh" width="560">
 
 # Mini Github CLI >_mgh
 
@@ -137,9 +137,15 @@ A saída não usa cores quando redirecionada ou quando `NO_COLOR` está definida
 Requer [bats](https://github.com/bats-core/bats-core) e ShellCheck.
 
 ```bash
-shellcheck mgh install.sh remove.sh
-bats test
+npm test
 ```
+
+## Publicar uma versão
+
+1. Descreva as mudanças em `[Unreleased]`, no [CHANGELOG.md](CHANGELOG.md), e leve tudo para a `production`.
+2. Na `production`, rode `./publish_release.sh patch` (ou `minor`, ou `major`).
+
+O script atualiza os números de versão, testa e envia a tag. A partir dela, o GitHub Actions testa de novo, publica no npm e cria a release.
 
 ## Desinstalação
 
@@ -168,4 +174,4 @@ Se você acha este projeto útil, considere patrocinar o seu desenvolvimento.
 
 👉 **https://github.com/sponsors/godoyrw**
 
-[![Sponsor](https://img.shields.io/badge/Patrocinador-Dados%20Falsos-pink?logo=github)](https://github.com/sponsors/godoyrw)
+[![Sponsor](https://img.shields.io/badge/Patrocinador-mgh-pink?logo=github)](https://github.com/sponsors/godoyrw)

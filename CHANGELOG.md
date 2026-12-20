@@ -1,0 +1,20 @@
+# Changelog
+
+As mudanças de cada versão. Escreva as novas em `[Unreleased]`: o `publish_release.sh` as move para a versão publicada, e elas viram as notas da release.
+
+## [Unreleased]
+
+- Publicação automática no npm e no GitHub a partir da tag, depois de testar e conferir as versões.
+
+## [1.0.2] - 2026-12-19
+
+- Corrige o número mostrado por `mgh --version`, que continuava em 1.0.0.
+
+## [1.0.1] - 2026-12-19
+
+- Publicação no npm como `mini-github-cli`.
+- Novo logo e ajustes no README.
+
+## [1.0.0] - 2026-12-19
+
+- Primeira versão: `create`, `switch`, `update`, `merge`, `delete`, `clean`, `sync` e `list`, com formas abreviadas e autocomplete para Bash e Zsh.

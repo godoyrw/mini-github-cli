@@ -1,0 +1,91 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Confere se a tag pertence à production
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/production; then
+            echo "::error::A tag ${GITHUB_REF_NAME} não aponta para um commit da branch production."
+            exit 1
+          fi
+
+      - name: Confere tag, package.json, mgh e changelog
+        run: bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME"
+
+  test:
+    uses: ./.github/workflows/test.yml
+
+  publish-npm:
+    needs: [verify, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing: o npm confia neste workflow, sem token salvo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+
+      # Permite reexecutar o workflow se só a release do GitHub tiver falhado.
+      # --ignore-scripts: os testes do prepublishOnly já rodaram no job test.
+      - name: Publica no npm
+        run: |
+          pacote="mini-github-cli@${GITHUB_REF_NAME#v}"
+          if [[ -n "$(npm view "$pacote" version 2>/dev/null)" ]]; then
+            echo "::notice::$pacote já está no npm."
+          else
+            npm publish --access public --ignore-scripts
+          fi
+
+  create-github-release:
+    needs: publish-npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Extrai as notas do changelog
+        run: bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Cria ou atualiza a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag \
+              --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi

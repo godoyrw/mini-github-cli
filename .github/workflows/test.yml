@@ -1,0 +1,36 @@
+name: test
+
+on:
+  workflow_call:
+  push:
+    branches: [production]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  # Em PRs, um novo push cancela a execução anterior. Releases nunca são canceladas.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Instala ShellCheck e bats
+        run: sudo apt-get update && sudo apt-get install -y shellcheck bats
+      - run: npm test
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: npm run check:package

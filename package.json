@@ -17,6 +17,8 @@
   "files": ["mgh", "SECURITY.md"],
   "os": ["linux", "darwin"],
   "scripts": {
-    "test": "shellcheck mgh install.sh remove.sh && bats test"
+    "test": "shellcheck mgh *.sh .github/scripts/*.sh && bats test",
+    "check:package": "bash .github/scripts/check-package.sh",
+    "prepublishOnly": "npm test && npm run check:package"
   }
 }
