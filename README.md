@@ -6,8 +6,24 @@ CLI em Bash para gerenciar branches Git: criar, trocar, atualizar, remover, faze
 
 ## Requisitos
 
-- Bash (testado com 5.2) e Git 2.23 ou superior
+- Bash (testado com 5.3) e Git 2.23 ou superior
 - Um remoto chamado `origin`, para `create`, `delete` e `merge`
+
+<div>
+
+  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+  [![npm version](https://badge.fury.io/js/mini-github-cli.svg)](https://www.npmjs.com/package/mini-github-cli)
+  [![npm downloads](https://img.shields.io/npm/dt/mini-github-cli.svg)](https://www.npmjs.com/package/mini-github-cli)
+  [![Bash](https://img.shields.io/badge/Bash%20Script-5.3-4EAA25?logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
+  ![Zero Dependencies](https://img.shields.io/badge/npm%20dependencies-0-2ea44f)
+  [![Known Vulnerabilities](https://snyk.io/test/github/godoyrw/mini-github-cli/badge.svg)](https://snyk.io/test/github/godoyrw/mini-github-cli)
+  [![Tests](https://github.com/godoyrw/mini-github-cli/actions/workflows/test.yml/badge.svg)](https://github.com/godoyrw/mini-github-cli/actions/workflows/test.yml)
+  [![Release](https://github.com/godoyrw/mini-github-cli/actions/workflows/release.yml/badge.svg)](https://github.com/godoyrw/mini-github-cli/actions/workflows/release.yml)
+  ![Static Badge](https://img.shields.io/badge/Godah-Code-blue?logo=github)
+  [![ORCID](https://img.shields.io/badge/ORCID-0009--0003--2100--4772-green.svg)](https://orcid.org/0009-0003-2100-4772)
+  [![Sponsor](https://img.shields.io/badge/Patrocinador-mgh-pink?logo=github)](https://github.com/sponsors/godoyrw)
+
+</div>
 
 ## Instalação
 
