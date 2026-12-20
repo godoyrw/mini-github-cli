@@ -18,7 +18,6 @@ setup() {
     elif [[ "$BATS_TEST_DESCRIPTION" != release-notes* ]]; then
         skip "requer .dev/publish_release.sh"
     fi
-    echo ".packs/" >.gitignore
     cp "$root/.github/scripts/release-notes.sh" .github/scripts/
     printf '#!/usr/bin/env bash\nVERSION="1.2.3"\n' >mgh
     pacote true
