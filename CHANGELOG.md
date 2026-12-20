@@ -4,6 +4,8 @@ As mudanças de cada versão. Escreva as novas em `[Unreleased]`: ao publicar, e
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-20
+
 - README com selos de versão, downloads, testes e licença.
 - Requisitos atualizados: testado com Bash 5.3.
 
